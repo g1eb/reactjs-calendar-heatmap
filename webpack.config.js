@@ -1,14 +1,11 @@
-var webpack = require('webpack');
 var path = require('path');
+var TerserPlugin = require('terser-webpack-plugin');
 
 module.exports = {
 
   mode: 'production',
 
-  optimization: {
-    minimize: false,
-  },
-
+  // Two builds of the same entry: a readable one and a minified one.
   entry: {
     'calendar-heatmap': './src/index.js',
     'calendar-heatmap.min': './src/index.js',
@@ -20,7 +17,7 @@ module.exports = {
       commonjs2: 'react',
       commonjs: 'react',
       amd: 'react',
-      umd: 'react'
+      umd: 'react',
     },
     'moment': 'moment',
     'd3': 'd3',
@@ -31,11 +28,25 @@ module.exports = {
     chunkFilename: '[id].chunk.js',
     path: path.resolve(__dirname, 'dist'),
     publicPath: '/',
-    libraryTarget: 'umd',
-    library: 'CalendarHeatmap',
+    library: {
+      name: 'CalendarHeatmap',
+      type: 'umd',
+      export: 'default',
+    },
+    globalObject: 'this',
   },
 
   devtool: 'source-map',
+
+  optimization: {
+    minimize: true,
+    minimizer: [
+      new TerserPlugin({
+        include: /\.min\.js$/,
+        extractComments: false,
+      }),
+    ],
+  },
 
   module: {
     rules: [
@@ -45,13 +56,27 @@ module.exports = {
         use: {
           loader: 'babel-loader',
           options: {
-            presets: ['env', 'stage-0', 'react'],
-            plugins: ['add-module-exports'],
+            presets: ['@babel/preset-env', '@babel/preset-react'],
           },
         },
       }, {
         test: /\.css$/,
-        use: ['style-loader', 'css-loader'],
+        // The component reads its class names from the stylesheet
+        // (styles.heatmapTooltip and so on), so the CSS is loaded as a module.
+        // '[local]' keeps the class names exactly as written.
+        use: [
+          'style-loader',
+          {
+            loader: 'css-loader',
+            options: {
+              modules: {
+                namedExport: false,
+                exportLocalsConvention: 'as-is',
+                localIdentName: '[local]',
+              },
+            },
+          },
+        ],
       },
     ],
   },
